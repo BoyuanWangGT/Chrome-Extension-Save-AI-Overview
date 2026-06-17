@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: system-ui, sans-serif; width: 400px; max-height: 600px; overflow-y: auto; background: #f8f9fa; }
+
+        .header { padding: 12px 16px; background: #fff; border-bottom: 1px solid #e0e0e0; display: flex; align-items: center; gap: 8px; }
+        .header h1 { font-size: 15px; font-weight: 600; color: #1a1a1a; flex: 1; }
+
+        #saveBtn { padding: 7px 14px; background: #1a73e8; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 500; white-space: nowrap; }
+        #saveBtn:hover { background: #1557b0; }
+        #saveBtn:disabled { background: #aaa; cursor: default; }
+
+        #status { font-size: 12px; color: #666; padding: 6px 16px; background: #fff; border-bottom: 1px solid #e0e0e0; min-height: 24px; }
+        #status.error { color: #c62828; }
+        #status.success { color: #2e7d32; }
+
+        #searchInput { display: block; width: 100%; padding: 8px 16px; border: none; border-bottom: 1px solid #e0e0e0; background: #fff; font-size: 13px; font-family: system-ui, sans-serif; outline: none; box-sizing: border-box; }
+        #searchInput::placeholder { color: #aaa; }
+
+        .controls { padding: 8px 16px; display: flex; justify-content: space-between; align-items: center; }
+        .controls span { font-size: 12px; color: #666; }
+        #clearBtn { font-size: 12px; color: #c62828; background: none; border: none; cursor: pointer; padding: 2px 0; }
+        #clearBtn:hover { text-decoration: underline; }
+
+        #list { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+
+        .item { background: #fff; border: 1px solid #e0e0e0; border-radius: 8px; padding: 12px; position: relative; }
+        .item-query { font-size: 14px; font-weight: 600; color: #1a1a1a; margin-bottom: 6px; padding-right: 24px; }
+        .item-summary { font-size: 12px; color: #444; line-height: 1.5; margin-bottom: 8px; max-height: 80px; overflow: hidden; position: relative; }
+        .item-summary.expanded { max-height: none; }
+        .item-summary p { margin: 0 0 4px; }
+        .item-summary strong { font-weight: 600; }
+        .item-summary ul { margin: 2px 0 4px 14px; padding: 0; }
+        .item-summary li { margin-bottom: 2px; }
+        .item-summary pre.md-code { background: #f6f8fa; border: 1px solid #e0e0e0; border-radius: 6px; padding: 8px 10px; margin: 6px 0; overflow-x: auto; font-family: 'Courier New', Consolas, monospace; font-size: 11px; line-height: 1.5; white-space: pre; }
+        .item-summary pre.md-code code { background: none; padding: 0; }
+        .item-summary table.md-table { border-collapse: collapse; width: 100%; margin: 6px 0; }
+        .item-summary table.md-table th, .item-summary table.md-table td { border: 1px solid #e0e0e0; padding: 3px 7px; text-align: left; font-size: 11px; }
+        .item-summary table.md-table th { background: #f5f5f5; font-weight: 600; }
+        .expand-btn { font-size: 11px; color: #1a73e8; background: none; border: none; cursor: pointer; padding: 0; margin-bottom: 8px; display: block; }
+        .item-links { display: flex; flex-direction: column; gap: 3px; }
+        .item-links a { font-size: 12px; color: #1a73e8; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+        .item-links a:hover { text-decoration: underline; }
+        .links-toggle-btn { font-size: 11px; color: #1a73e8; background: #e8f0fe; border: none; border-radius: 30px; cursor: pointer; padding: 4px 12px; margin-top: 4px; display: inline-block; }
+        .links-toggle-btn:hover { background: #d2e3fc; }
+        .item-meta { font-size: 11px; color: #999; margin-top: 8px; }
+        .delete-btn { position: absolute; top: 10px; right: 10px; background: none; border: none; cursor: pointer; color: #bbb; font-size: 16px; line-height: 1; }
+        .delete-btn:hover { color: #c62828; }
+        .no-summary { font-size: 12px; color: #999; font-style: italic; }
+        #empty { text-align: center; padding: 32px 16px; color: #999; font-size: 13px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Save Google AI Overview</h1>
+        <button id="saveBtn">Save This Search</button>
+    </div>
+    <div id="status"></div>
+    <input id="searchInput" type="text" placeholder="Search saved...">
+    <div class="controls">
+        <span id="count"></span>
+        <button id="clearBtn" style="display:none">Clear all</button>
+    </div>
+    <div id="list"></div>
+    <div id="empty" style="display:none">No saved searches yet.<br>Go to Google, search something, then hit Save.</div>
+    <script src="popup.js"></script>
+</body>
+</html>

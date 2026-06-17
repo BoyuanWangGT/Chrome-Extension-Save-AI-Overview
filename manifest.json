@@ -1,0 +1,23 @@
+{
+    "name": "Save Google AI Overviews",
+    "description": "One click to save Google AI Overview. Everything stored locally.",
+    "version": "1.5",
+    "manifest_version": 3,
+    "permissions": ["storage", "activeTab", "tabs"],
+    "background": {
+        "service_worker": "background.js"
+    },
+    "icons": {
+        "128": "store-icon-128px.png"
+    },
+    "action": {
+        "default_popup": "popup.html",
+        "default_icon": "store-icon-128px.png"
+    },
+    "content_scripts": [
+        {
+            "matches": ["https://www.google.com/search*"],
+            "js": ["content.js"]
+        }
+    ]
+}
