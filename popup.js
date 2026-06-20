@@ -3,6 +3,7 @@ const statusEl = document.getElementById('status');
 const listEl = document.getElementById('list');
 const countEl = document.getElementById('count');
 const clearBtn = document.getElementById('clearBtn');
+const pdfBtn = document.getElementById('pdfBtn');
 const emptyEl = document.getElementById('empty');
 const searchInput = document.getElementById('searchInput');
 
@@ -33,6 +34,7 @@ function render(searches) {
         emptyEl.style.display = 'block';
         countEl.textContent = '';
         clearBtn.style.display = 'none';
+        pdfBtn.style.display = 'none';
         return;
     }
     emptyEl.style.display = filtered.length === 0 ? 'block' : 'none';
@@ -40,12 +42,14 @@ function render(searches) {
         emptyEl.textContent = 'No matches found.';
         countEl.textContent = '';
         clearBtn.style.display = 'none';
+        pdfBtn.style.display = 'none';
         return;
     }
     countEl.textContent = searchTerm
         ? filtered.length + ' of ' + searches.length + ' saved'
         : searches.length + ' saved';
     clearBtn.style.display = 'inline';
+    pdfBtn.style.display = 'inline';
 
     var reversed = filtered.slice().reverse();
     reversed.forEach(function(s, reversedIdx) {
@@ -281,5 +285,137 @@ searchInput.addEventListener('input', function() {
     searchTerm = searchInput.value.toLowerCase();
     render(currentSearches);
 });
+
+function parseSegments(text) {
+    var segs = [], last = 0, m;
+    // Match **bold** before *italic* so double-asterisk wins
+    var re = /\*\*(.+?)\*\*|\*(.+?)\*/g;
+    while ((m = re.exec(String(text))) !== null) {
+        if (m.index > last) segs.push({ text: text.slice(last, m.index), style: 'normal' });
+        segs.push({ text: m[1] !== undefined ? m[1] : m[2], style: m[1] !== undefined ? 'bold' : 'italic' });
+        last = re.lastIndex;
+    }
+    if (last < text.length) segs.push({ text: text.slice(last), style: 'normal' });
+    return segs;
+}
+
+function generatePDF() {
+    if (!currentSearches || currentSearches.length === 0) return;
+    var jsPDF = window.jspdf.jsPDF;
+    var doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+    doc.setProperties({ title: 'Google AI Overviews' });
+
+    var PAGE_W = 210, MARGIN = 15, USABLE_W = 180, TOP = 15, SAFE_BOTTOM = 282;
+    var y = TOP;
+
+    function checkBreak(h) { if (y + h > SAFE_BOTTOM) { doc.addPage(); y = TOP; } }
+
+    function writeLine(text, size, bold) {
+        doc.setFontSize(size); doc.setFont('helvetica', bold ? 'bold' : 'normal');
+        var lh = size * 0.3528 * 1.4;
+        checkBreak(lh); doc.text(String(text), MARGIN, y); y += lh;
+    }
+
+    // Renders [{text, bold}] segments with word-wrap and mixed bold/normal fonts.
+    // startX = x for the first line; wrapX = x for continuation lines (enables bullet indent).
+    function renderSegmentsWrapped(segs, fontSize, startX, wrapX) {
+        var lh = fontSize * 0.3528 * 1.4;
+        var cx = startX;
+        var lineRight = MARGIN + USABLE_W;
+        var tokens = [];
+        segs.forEach(function(seg) {
+            seg.text.split(/(\s+)/).forEach(function(p) {
+                if (p) tokens.push({ text: p, style: seg.style, isSpace: /^\s+$/.test(p) });
+            });
+        });
+        var lineTokens = [], lineW = 0;
+        function tw(tok) {
+            doc.setFontSize(fontSize);
+            doc.setFont('helvetica', tok.style || 'normal');
+            return doc.getTextWidth(tok.text);
+        }
+        function flushLine(isLast) {
+            while (lineTokens.length && lineTokens[0].isSpace) lineTokens.shift();
+            while (lineTokens.length && lineTokens[lineTokens.length - 1].isSpace) lineTokens.pop();
+            if (!lineTokens.length) { if (!isLast) { checkBreak(lh); y += lh; cx = wrapX; } return; }
+            checkBreak(lh);
+            var rx = cx;
+            lineTokens.forEach(function(tok) {
+                doc.setFontSize(fontSize);
+                doc.setFont('helvetica', tok.style || 'normal');
+                doc.text(tok.text, rx, y);
+                rx += doc.getTextWidth(tok.text);
+            });
+            y += lh; lineTokens = []; lineW = 0; cx = wrapX;
+        }
+        tokens.forEach(function(tok) {
+            var w = tw(tok);
+            if (!tok.isSpace && cx + lineW + w > lineRight && lineTokens.length) flushLine(false);
+            lineTokens.push(tok); lineW += w;
+        });
+        flushLine(true);
+    }
+
+    // Renders stored markdown (bold, bullets, tables) line-by-line into the PDF.
+    function renderMarkdown(text, fontSize) {
+        var lh = fontSize * 0.3528 * 1.4;
+        var inCode = false;
+        String(text).split('\n').forEach(function(line) {
+            var t = line.trim();
+            if (t.startsWith('```')) { inCode = !inCode; return; }
+            if (inCode) return;
+            if (t === '') { y += lh * 0.4; return; }
+            if (/^\|[\s\-|:]+\|$/.test(t)) return; // table separator
+            if (t.startsWith('|') && t.endsWith('|')) {
+                t = t.slice(1, -1).split('|').map(function(c) { return c.trim(); }).join('  ');
+            }
+            if (t.startsWith('• ')) {
+                doc.setFontSize(fontSize); doc.setFont('helvetica', 'normal');
+                checkBreak(lh);
+                doc.text('• ', MARGIN, y);
+                var bw = doc.getTextWidth('• ');
+                renderSegmentsWrapped(parseSegments(t.slice(2)), fontSize, MARGIN + bw, MARGIN + bw);
+            } else {
+                renderSegmentsWrapped(parseSegments(t), fontSize, MARGIN, MARGIN);
+            }
+        });
+    }
+
+    currentSearches.forEach(function(entry, i) {
+        if (i > 0) {
+            y += 6; checkBreak(2);
+            doc.setDrawColor(200, 200, 200);
+            doc.line(MARGIN, y, PAGE_W - MARGIN, y); y += 4;
+        }
+        writeLine(entry.query || '(no query)', 13, true); y += 1;
+        doc.setTextColor(120, 120, 120);
+        writeLine('Saved: ' + new Date(entry.savedAt).toLocaleString(), 9, false);
+        doc.setTextColor(0, 0, 0); y += 2;
+        if (entry.aiSummary && entry.aiSummary.trim()) {
+            renderMarkdown(entry.aiSummary, 10);
+        } else {
+            writeLine('No AI overview captured.', 10, false);
+        }
+        y += 3;
+        if (entry.links && entry.links.length > 0) {
+            writeLine('Sources:', 9, true);
+            doc.setTextColor(26, 115, 232);
+            var lh9 = 9 * 0.3528 * 1.4;
+            entry.links.forEach(function(link, j) {
+                var label = (j + 1) + '. ' + (link.text || link.url);
+                if (label.length > 90) label = label.slice(0, 87) + '...';
+                checkBreak(lh9);
+                doc.setFontSize(9); doc.setFont('helvetica', 'normal');
+                doc.textWithLink(label, MARGIN, y, { url: link.url });
+                y += lh9;
+            });
+            doc.setTextColor(0, 0, 0);
+        }
+    });
+
+    doc.save('google-ai-overviews.pdf');
+}
+
+pdfBtn.addEventListener('click', generatePDF);
 
 loadSaved();

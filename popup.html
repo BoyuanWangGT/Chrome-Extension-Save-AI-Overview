@@ -24,6 +24,8 @@
         .controls span { font-size: 12px; color: #666; }
         #clearBtn { font-size: 12px; color: #c62828; background: none; border: none; cursor: pointer; padding: 2px 0; }
         #clearBtn:hover { text-decoration: underline; }
+        #pdfBtn { font-size: 12px; color: #1a73e8; background: none; border: none; cursor: pointer; padding: 2px 0; }
+        #pdfBtn:hover { text-decoration: underline; }
 
         #list { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 10px; }
 
@@ -62,10 +64,14 @@
     <input id="searchInput" type="text" placeholder="Search saved...">
     <div class="controls">
         <span id="count"></span>
-        <button id="clearBtn" style="display:none">Clear all</button>
+        <div style="display:flex;gap:8px;align-items:center;">
+            <button id="pdfBtn" style="display:none">Download PDF</button>
+            <button id="clearBtn" style="display:none">Clear all</button>
+        </div>
     </div>
     <div id="list"></div>
     <div id="empty" style="display:none">No saved searches yet.<br>Go to Google, search something, then hit Save.</div>
+    <script src="jspdf.umd.min.js"></script>
     <script src="popup.js"></script>
 </body>
 </html>
